@@ -147,27 +147,6 @@ jobs:
         name: dist-tarball
         path: artifacts/*.tar.gz
         retention-days: 30
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Distribution tarball creation failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to create source tarball for distribution.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fix Tags: ${{ steps.fix-tags.outcome }}
-
-          Mark stable: ${{ steps.channel.outcome }}
-
-          Build: ${{ steps.build.outcome }}
-
-          Store: ${{ steps.store.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   build-static:
     name: Build Static
     runs-on: ubuntu-latest
@@ -177,10 +156,6 @@ jobs:
       matrix:
         arch:
         - x86_64
-        - armv6l
-        - armv7l
-        - aarch64
-        - ppc64le
     steps:
     - name: Skip Check
       id: skip
@@ -243,27 +218,6 @@ jobs:
         name: dist-static-${{ matrix.arch }}
         path: artifacts/*.gz.run
         retention-days: 30
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Static build failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to create static installer archive for ${{ matrix.arch }}.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fix Tags: ${{ steps.fix-tags.outcome }}
-
-          Mark stable: ${{ steps.channel.outcome }}
-
-          Build: ${{ steps.build.outcome }}
-
-          Store: ${{ steps.store.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   prepare-upload:
     name: Prepare Artifacts
     runs-on: ubuntu-latest
@@ -324,27 +278,6 @@ jobs:
         name: final-artifacts
         path: artifacts/*
         retention-days: 30
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Failed to prepare release artifacts for upload:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to prepare release artifacts for upload.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Prepare environment: ${{ steps.prepare.outcome }}
-
-          Fetch dist tarball: ${{ steps.fetch-dist.outcome }}
-
-          Consolidate artifacts: ${{ steps.consolidate.outcome }}
-
-          Store: ${{ steps.store.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   artifact-verification-dist:
     name: Test Consolidated Artifacts (Source)
     runs-on: ubuntu-latest
@@ -396,23 +329,6 @@ jobs:
       env:
         NETDATA_TARBALL_BASEURL: http://localhost:8080/
       run: packaging/installer/kickstart.sh --build-only --dont-start-it --disable-telemetry --dont-wait
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: Artifact verification for source tarball failed.
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Artifact verification for source tarball failed.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fetch artifacts: ${{ steps.fetch.outcome }}
-
-          Verify artifacts: ${{ steps.verify.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   artifact-verification-static:
     name: Test Consolidated Artifacts (Static)
     runs-on: ubuntu-latest
@@ -464,83 +380,10 @@ jobs:
       env:
         NETDATA_TARBALL_BASEURL: http://localhost:8080/
       run: packaging/installer/kickstart.sh --static-only --dont-start-it --disable-telemetry
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: Artifact verification for static build failed.
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Artifact verification for static build failed.
-
-          Checkout:  ${{ steps.checkout.outcome }}
-
-          Fetch artifacts: ${{ steps.fetch-artifacts.outcome }}
-
-          Verify artifacts: ${{ steps.verify.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
-  upload-nightly:
-    name: Upload Nightly Artifacts
-    runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.type == 'nightly' && github.repository == 'netdata/netdata'
-    needs:
-    - artifact-verification-dist
-    - artifact-verification-static
-    steps:
-    - name: Retrieve Artifacts
-      id: fetch
-      uses: Wandalen/wretry.action@v3
-      with:
-        action: actions/download-artifact@v4
-        with: 'name: final-artifacts
-
-          path: final-artifacts
-
-          '
-        attempt_limit: 3
-        attempt_delay: 2000
-    - name: Authenticate to GCS
-      id: gcs-auth
-      uses: google-github-actions/auth@v2
-      with:
-        project_id: ${{ secrets.GCP_NIGHTLY_STORAGE_PROJECT }}
-        credentials_json: ${{ secrets.GCS_STORAGE_SERVICE_KEY_JSON }}
-    - name: Setup GCS
-      id: gcs-setup
-      uses: google-github-actions/setup-gcloud@v2.1.0
-    - name: Upload Artifacts
-      id: upload
-      uses: google-github-actions/upload-cloud-storage@v2.1.0
-      with:
-        destination: ${{ secrets.GCP_NIGHTLY_STORAGE_BUCKET }}
-        gzip: false
-        path: ./final-artifacts/latest-version.txt
-        parent: false
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Failed to upload nightly release artifacts:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to upload nightly release artifacts.
-
-          Fetch artifacts: ${{ steps.fetch.outcome }}
-
-          Authenticatie GCS: ${{ steps.gcs-auth.outcome }}
-
-          Setup GCS: ${{ steps.gcs-setup.outcome }}
-
-          Upload artifacts: ${{ steps.upload.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n}}"
   create-nightly:
     name: Create Nightly Release
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.type == 'nightly' && github.repository == 'netdata/netdata'
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.type == 'nightly' && github.repository == 'devops-research-lab/HarukaMa--netdata'
     needs:
     - artifact-verification-dist
     - artifact-verification-static
@@ -554,7 +397,7 @@ jobs:
       id: checkout-nightly
       uses: actions/checkout@v4
       with:
-        repository: netdata/netdata-nightlies
+        repository: devops-research-lab/HarukaMa--netdata
         path: nightlies
         token: ${{ secrets.NETDATABOT_GITHUB_TOKEN }}
     - name: Retrieve Artifacts
@@ -587,89 +430,13 @@ jobs:
         allowUpdates: false
         artifactErrorsFailBuild: true
         artifacts: final-artifacts/sha256sums.txt,final-artifacts/netdata-*.tar.gz,final-artifacts/netdata-*.gz.run,final-artifacts/integrations.js
-        owner: netdata
-        repo: netdata-nightlies
+        owner: HarukaMa
+        repo: netdata
         body: Netdata nightly build for ${{ steps.version.outputs.date }}.
         commit: ${{ steps.version.outputs.commit }}
         makeLatest: true
         tag: ${{ steps.version.outputs.version }}
         token: ${{ secrets.NETDATABOT_GITHUB_TOKEN }}
-    - name: Checkout netdata main Repo
-      id: checkout-netdata
-      uses: actions/checkout@v4
-      with:
-        token: ${{ secrets.NETDATABOT_GITHUB_TOKEN }}
-    - name: Init python environment for publish release metadata
-      uses: actions/setup-python@v5
-      id: init-python
-      with:
-        python-version: '3.12'
-    - name: Setup python environment
-      id: setup-python
-      run: 'pip install -r .github/scripts/modules/requirements.txt
-
-        '
-    - name: Check if the version is latest and published
-      id: check-latest-version
-      run: 'python .github/scripts/check_latest_versions.py  ${{ steps.version.outputs.version }}
-
-        '
-    - name: SSH setup
-      id: ssh-setup
-      if: github.event_name == 'workflow_dispatch' && github.repository == 'netdata/netdata' && steps.check-latest-version.outputs.versions_needs_update == 'true'
-      uses: shimataro/ssh-key-action@v2
-      with:
-        key: ${{ secrets.NETDATABOT_PACKAGES_SSH_KEY }}
-        name: id_ecdsa
-        known_hosts: ${{ secrets.PACKAGES_KNOWN_HOSTS }}
-    - name: Sync release info to packages.netdata.cloud
-      id: sync-releases
-      continue-on-error: true
-      if: github.event_name == 'workflow_dispatch' && github.repository == 'netdata/netdata' && steps.check-latest-version.outputs.versions_needs_update == 'true'
-      run: '.github/scripts/upload-new-version-tags.sh packages.netdata.cloud
-
-        '
-    - name: Sync release info to packages2.netdata.cloud
-      id: sync-releases2
-      if: github.event_name == 'workflow_dispatch' && github.repository == 'netdata/netdata' && steps.check-latest-version.outputs.versions_needs_update == 'true'
-      run: '.github/scripts/upload-new-version-tags.sh packages.netdata.cloud
-
-        '
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Failed to draft release:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to create nightly release or attach artifacts.
-
-          Checkout netdata/netdata: ${{ steps.checkout-main.outcome }}
-
-          Checkout netdata/netdata-nightlies: ${{ steps.checkout-nightly.outcome }}
-
-          Fetch artifacts: ${{ steps.fetch.outcome }}
-
-          Prepare version info: ${{ steps.version.outcome }}
-
-          Create release: ${{ steps.create-release.outcome }}
-
-          Checkout back netdata/netdata: ${{ steps.checkout-netdata.outcome }}
-
-          Init python environment: ${{ steps.init-python.outcome }}
-
-          Setup python environment: ${{ steps.setup-python.outcome }}
-
-          Check the nearly published release against the advertised: ${{ steps.check-latest-version.outcome }}
-
-          Setup ssh: ${{ steps.ssh-setup.outcome }}
-
-          Sync release info to packages.netdata.cloud: ${{ steps.sync-releases.outcome }}
-
-          Sync release info to packages2.netdata.cloud: ${{ steps.sync-releases2.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && github.event_name == 'workflow_dispatch'\n}}"
   normalize-tag:
     name: Normalize Release Tag
     runs-on: ubuntu-latest
@@ -683,7 +450,7 @@ jobs:
   upload-release:
     name: Create Release Draft
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.type == 'release' && github.repository == 'netdata/netdata'
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.type == 'release' && github.repository == 'devops-research-lab/HarukaMa--netdata'
     needs:
     - artifact-verification-dist
     - artifact-verification-static
@@ -714,34 +481,6 @@ jobs:
         draft: true
         tag: ${{ needs.normalize-tag.outputs.tag }}
         token: ${{ secrets.NETDATABOT_GITHUB_TOKEN }}
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Failed to draft release:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to create draft release or attach artifacts.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fetch artifacts: ${{ steps.fetch.outcome }}
-
-          Create draft release: ${{ steps.create-release.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && github.event_name == 'workflow_dispatch'\n}}"
-    - name: Success Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: good
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Created agent draft release:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: ${{ steps.create-release.outputs.html_url }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  success()\n  && github.event_name == 'workflow_dispatch'\n}}"
   matrix:
     name: Prepare Build Matrix
     runs-on: ubuntu-latest
@@ -768,23 +507,6 @@ jobs:
         echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
 
         '
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Build matrix preparation failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Failed to prepare build matrix for build checks.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Prepare tools: ${{ steps.prepare.outcome }}
-
-          Read build matrix: ${{ steps.set-matrix.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n}}"
   prepare-test-images:
     name: Prepare Test Environments
     runs-on: ubuntu-latest
@@ -868,29 +590,6 @@ jobs:
         name: ${{ matrix.artifact_key }}-test-env
         path: /tmp/image.tar
         retention-days: 30
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Test environment preparation for ${{ matrix.distro }} failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Test environment preparation for ${{ matrix.distro }} failed.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Set up Buildx: ${{ steps.buildx.outcome }}
-
-          Build test environment: ${{ steps.build1.outcome }}
-
-          Build test environment (attempt 2): ${{ steps.build2.outcome }}
-
-          Build test environment (attempt 3): ${{ steps.build3.outcome }}
-
-          Upload: ${{ steps.upload.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n}}"
   source-build:
     name: Test Source Build
     runs-on: ubuntu-latest
@@ -943,29 +642,6 @@ jobs:
       id: build-no-jsonc
       if: matrix.jsonc_removal != '' && needs.file-check.outputs.run == 'true'
       run: "docker run --security-opt seccomp=unconfined -w /netdata test:${{ matrix.artifact_key }} \\\n    /bin/sh -c '/rmjsonc.sh && ./netdata-installer.sh --dont-wait --dont-start-it --require-cloud --one-time-build ${{ needs.file-check.outputs.skip-go }}'\n"
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Build tests for ${{ matrix.distro }} failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Build tests for ${{ matrix.distro }} failed.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fetch test environment: ${{ steps.fetch.outcome }}
-
-          Load test environment: ${{ steps.load.outcome }}
-
-          netdata-installer, disable cloud: ${{ steps.build-no-cloud.outcome }}
-
-          netdata-installer, require cloud: ${{ steps.build-cloud.outcome }}
-
-          netdata-installer, no JSON-C: ${{ steps.build-no-jsonc.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   macos-build:
     name: Test building on macOS
     runs-on: ${{ matrix.runner }}
@@ -1019,27 +695,6 @@ jobs:
         ./packaging/runtime-check.sh
 
         '
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Build & test from source macOS failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: macOS Build and test.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Setup runner: ${{ steps.install-bash.outcome }}
-
-          Install netdata required packages: ${{ steps.install-nd-dep.outcome }}
-
-          Build from source: ${{ steps.build-source.outcome }}
-
-          Test Agent runtime: ${{ steps.test-agent.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n}}"
   windows-build:
     name: Test building on Windows
     runs-on: windows-latest
@@ -1176,29 +831,6 @@ jobs:
       id: updater-check
       if: needs.file-check.outputs.run == 'true'
       run: "docker run --security-opt seccomp=unconfined -e DISABLE_TELEMETRY=1 --network host -w /netdata \\\n       -e EXTRA_INSTALL_FLAGS=${{ needs.file-check.outputs.skip-go }} \\\n       test:${{ matrix.artifact_key }} /netdata/.github/scripts/run-updater-check.sh\n"
-    - name: Failure Notification
-      uses: rtCamp/action-slack-notify@v2
-      env:
-        SLACK_COLOR: danger
-        SLACK_FOOTER: ''
-        SLACK_ICON_EMOJI: ':github-actions:'
-        SLACK_TITLE: 'Updater checks for ${{ matrix.distro }} failed:'
-        SLACK_USERNAME: GitHub Actions
-        SLACK_MESSAGE: '${{ github.repository }}: Updater checks for ${{ matrix.distro }} failed.
-
-          Checkout: ${{ steps.checkout.outcome }}
-
-          Fetch dist tarball: ${{ steps.fetch-tarball.outcome }}
-
-          Prepare artifact directory: ${{ steps.prepare.outcome }}
-
-          Fetch test environment: ${{ steps.fetch-test-environment.outcome }}
-
-          Load test environment: ${{ steps.load.outcome }}
-
-          Updater check: ${{ steps.updater-check.outcome }}'
-        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-      if: "${{\n  failure()\n  && startsWith(github.ref, 'refs/heads/master')\n  && github.event_name != 'pull_request'\n  && github.repository == 'netdata/netdata'\n  && needs.file-check.outputs.run == 'true'\n}}"
   gitignore-check:
     name: .gitignore
     needs:
